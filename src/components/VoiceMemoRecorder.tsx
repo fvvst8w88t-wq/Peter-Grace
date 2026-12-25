@@ -1,7 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronLeft, Mic, Pause, Play, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import type { JournalVoiceMemo } from '../types'
+
+export interface VoiceMemoData {
+  voiceMemo: string
+  authorName: string
+  durationSec?: number
+}
 
 const MAX_SECONDS = 30
 const CANCEL_DRAG_PX = 72
@@ -283,7 +288,7 @@ export function VoiceMemoRecorder({ disabled, saving, onSave, onError }: VoiceMe
 }
 
 interface VoiceMemoPlayerProps {
-  memo: JournalVoiceMemo
+  memo: VoiceMemoData
   isMine: boolean
   onDelete?: () => void
 }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import AmbientBg from './components/AmbientBg'
 import BottomNav from './components/BottomNav'
 import BrandLogo from './components/BrandLogo'
+import { FestivalOverlay } from './components/FestivalOverlay'
 import ToastProvider from './components/Toast'
 import {
   ensureCoupleMembership,
@@ -15,9 +16,11 @@ import {
   subscribeProfile,
   updateCouple,
 } from './firebase'
+import { useFont, type FontController } from './hooks/useFont'
 import { useTheme, type ThemeController } from './hooks/useTheme'
 import { useToast } from './hooks/useToast'
 import type { Couple, UserProfile, ViewKey } from './types'
+import { detectFestival, type FestivalId } from './utils/festivals'
 import Home from './views/Home'
 import Journal from './views/Journal'
 import Login from './views/Login'
@@ -104,13 +107,19 @@ function SyncError({ onRetry }: { onRetry: () => void }) {
 interface ShellProps {
   user: FirebaseUser
   theme: ThemeController
+  font: FontController
 }
 
-function Shell({ user, theme }: ShellProps) {
+function Shell({ user, theme, font }: ShellProps) {
   const toast = useToast()
   const uid = user.uid
 
   const [view, setView] = useState<ViewKey>(readViewFromHash)
+  const [previewFestival, setPreviewFestival] = useState<FestivalId | null>(null)
+  const activeFestival = useMemo(
+    () => detectFestival(new Date(), previewFestival),
+    [previewFestival],
+  )
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [partnerProfile, setPartnerProfile] = useState<UserProfile | null>(null)
   const [couple, setCouple] = useState<Couple | null>(null)
@@ -223,6 +232,7 @@ function Shell({ user, theme }: ShellProps) {
 
   return (
     <>
+      <FestivalOverlay festival={activeFestival} />
       <header className="relative z-10 mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 pb-1 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 sm:pt-6">
         <div className="flex min-w-0 items-center gap-3">
           <BrandLogo className="h-11 w-11 rounded-2xl" />
@@ -256,10 +266,18 @@ function Shell({ user, theme }: ShellProps) {
               profile={profile}
               partnerProfile={partnerProfile}
               couple={couple}
+              festival={activeFestival}
               onLoveMeterCommit={handleLoveMeterCommit}
             />
           )}
-          {view === 'journal' && <Journal user={user} profileName={myName} partnerId={partnerUid} />}
+          {view === 'journal' && (
+            <Journal
+              user={user}
+              profileName={myName}
+              partnerId={partnerUid}
+              partnerName={partnerName}
+            />
+          )}
           {view === 'love' && (
             <LoveCorner
               userId={uid}
@@ -269,7 +287,15 @@ function Shell({ user, theme }: ShellProps) {
             />
           )}
           {view === 'settings' && (
-            <Settings user={user} profile={profile} couple={couple} theme={theme} />
+            <Settings
+              user={user}
+              profile={profile}
+              couple={couple}
+              theme={theme}
+              font={font}
+              previewFestival={previewFestival}
+              onPreviewFestivalChange={setPreviewFestival}
+            />
           )}
         </motion.main>
       </AnimatePresence>
@@ -279,7 +305,7 @@ function Shell({ user, theme }: ShellProps) {
   )
 }
 
-function AppInner({ theme }: { theme: ThemeController }) {
+function AppInner({ theme, font }: { theme: ThemeController; font: FontController }) {
   const [user, setUser] = useState<FirebaseUser | null>(null)
   const [authReady, setAuthReady] = useState(false)
 
@@ -292,18 +318,19 @@ function AppInner({ theme }: { theme: ThemeController }) {
 
   if (!authReady) return <Splash label="Waking up your love notes…" />
   if (!user) return <Login />
-  return <Shell user={user} theme={theme} />
+  return <Shell user={user} theme={theme} font={font} />
 }
 
 /** Love Notes — a calm shared space for Peter & Grace. */
 export default function App() {
   const theme = useTheme()
+  const font = useFont()
 
   return (
     <ToastProvider>
-      <div className="relative isolate min-h-svh">
+      <div className="relative isolate min-h-dvh">
         <AmbientBg />
-        <AppInner theme={theme} />
+        <AppInner theme={theme} font={font} />
       </div>
     </ToastProvider>
   )

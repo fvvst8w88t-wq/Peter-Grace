@@ -137,7 +137,14 @@ export const COMMON_TIMEZONES: TimezoneOption[] = [
   { id: 'America/Los_Angeles', label: 'Los Angeles (PST/PDT)' },
 ]
 
+export const JOURNAL_QUESTIONS = {
+  q1: 'Which actions did you make me feel loved?',
+  q2: 'Which actions did I make you feel my love?',
+  shareYourDay: 'Share your day',
+} as const
+
 export const STORAGE_KEYS = {
   theme: 'love-notes:theme',
+  font: 'love-notes:font',
   draft: (uid: string, date: string) => `love-notes:draft:${uid}:${date}`,
 } as const

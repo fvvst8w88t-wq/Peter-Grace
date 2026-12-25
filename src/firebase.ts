@@ -35,9 +35,11 @@ import type {
   Dare,
   DareStatus,
   DeviceStatus,
+  HeartbeatPing,
   JournalEntry,
-  JournalVoiceMemo,
   Note,
+  PartnerJournalEntry,
+  PrivateDailySecret,
   QA,
   QAAnswer,
   Secret,
@@ -202,12 +204,14 @@ function normalizeDevice(raw: unknown): DeviceStatus | null {
 
 function normalizeUser(uid: string, data: DocumentData): UserProfile {
   const raw = asRecord(data)
+  const bday = asString(raw.birthday)
   return {
     uid,
     name: asString(raw.name) || asString(raw.displayName) || 'Lovebird',
     email: asString(raw.email),
     photoURL: asString(raw.photoURL) || null,
     timezone: asString(raw.timezone) || DEFAULT_TIMEZONE,
+    birthday: isValidDateKey(bday) ? bday : null,
     device: normalizeDevice(raw.device),
     createdAt: toMillis(raw.createdAt),
   }
@@ -267,7 +271,12 @@ export function subscribePartnerProfile(
 
 export async function updateUserProfile(
   uid: string,
-  patch: { name?: string; timezone?: string; device?: DeviceStatus | null },
+  patch: {
+    name?: string
+    timezone?: string
+    birthday?: string | null
+    device?: DeviceStatus | null
+  },
 ): Promise<void> {
   await setDoc(doc(db, 'users', uid), { ...patch, updatedAt: serverTimestamp() }, { merge: true })
 }
@@ -290,9 +299,22 @@ function normalizeNote(raw: unknown): Note | null {
   }
 }
 
+function normalizePing(raw: unknown): HeartbeatPing | null {
+  if (!raw || typeof raw !== 'object') return null
+  const data = asRecord(raw)
+  const fromId = asString(data.fromId)
+  if (!fromId) return null
+  return {
+    fromId,
+    fromName: asString(data.fromName) || 'Lovebird',
+    at: toMillis(data.at),
+  }
+}
+
 function normalizeCouple(data: DocumentData): Couple {
   const raw = asRecord(data)
-  const startDateCandidate = raw.startDate ?? raw.anniversary ?? raw.togetherSince
+  const startDateCandidate = raw.startDate ?? raw.start ?? raw.anniversary ?? raw.togetherSince
+  const nextVisitCandidate = asString(raw.nextVisit)
   return {
     startDate: isValidDateKey(asString(startDateCandidate)) ? asString(startDateCandidate) : defaultStartDate(),
     peterName: asString(raw.peterName) || 'Peter',
@@ -307,6 +329,8 @@ function normalizeCouple(data: DocumentData): Couple {
       .map(normalizeNote)
       .filter((note): note is Note => note !== null),
     members: asStringArray(raw.members),
+    nextVisit: isValidDateKey(nextVisitCandidate) ? nextVisitCandidate : null,
+    ping: normalizePing(raw.ping),
     updatedAt: raw.updatedAt ? toMillis(raw.updatedAt) : undefined,
   }
 }
@@ -347,11 +371,25 @@ export async function ensureCoupleMembership(uid: string): Promise<void> {
 }
 
 export type CouplePatch = Partial<
-  Pick<Couple, 'startDate' | 'peterName' | 'graceName' | 'peterZodiac' | 'graceZodiac' | 'loveMeter'>
+  Pick<
+    Couple,
+    'startDate' | 'peterName' | 'graceName' | 'peterZodiac' | 'graceZodiac' | 'loveMeter' | 'nextVisit'
+  >
 >
 
 export async function updateCouple(patch: CouplePatch): Promise<void> {
   await setDoc(COUPLE_DOC(), { ...patch, updatedAt: serverTimestamp() }, { merge: true })
+}
+
+export async function sendHeartbeatPing(fromId: string, fromName: string): Promise<void> {
+  await setDoc(
+    COUPLE_DOC(),
+    {
+      ping: { fromId, fromName, at: Date.now() },
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  )
 }
 
 export async function addNote(input: {
@@ -459,31 +497,39 @@ export async function saveJournal(date: string, input: JournalInput, isNew: bool
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Journal Voice Memos (journals/{YYYY-MM-DD}_{uid})                         */
+/*  Per-Partner Daily Journals (journals/{YYYY-MM-DD}_{uid})                  */
 /* -------------------------------------------------------------------------- */
 
-function normalizeVoiceMemo(
+function normalizePartnerJournal(
   date: string,
   uid: string,
   data: DocumentData,
-): JournalVoiceMemo | null {
+): PartnerJournalEntry {
   const raw = asRecord(data)
-  const voiceMemo = asString(raw.voiceMemo) || null
-  if (!voiceMemo) return null
   return {
     date,
     uid,
     authorName: asString(raw.authorName) || 'Lovebird',
-    voiceMemo,
+    q1: asString(raw.q1),
+    q2: asString(raw.q2),
+    shareYourDay: asString(raw.shareYourDay) || asString(raw.content),
+    rating:
+      typeof raw.rating === 'number' && Number.isFinite(raw.rating)
+        ? Math.min(100, Math.max(0, Math.round(raw.rating)))
+        : 80,
+    photo: asString(raw.photo) || null,
+    voiceMemo: asString(raw.voiceMemo) || null,
     durationSec: typeof raw.durationSec === 'number' ? raw.durationSec : undefined,
+    appeal: normalizeAppeal(raw.appeal),
+    createdAt: raw.createdAt ? toMillis(raw.createdAt) : undefined,
     updatedAt: raw.updatedAt ? toMillis(raw.updatedAt) : undefined,
   }
 }
 
-export function subscribeJournalVoiceMemo(
+export function subscribePartnerJournal(
   date: string,
   uid: string | null,
-  callback: (memo: JournalVoiceMemo | null) => void,
+  callback: (entry: PartnerJournalEntry | null) => void,
   onError?: (error: Error) => void,
 ): Unsubscribe {
   if (!uid) {
@@ -493,9 +539,80 @@ export function subscribeJournalVoiceMemo(
   const docId = `${date}_${uid}`
   return onSnapshot(
     doc(db, 'journals', docId),
-    (snap) => callback(snap.exists() ? normalizeVoiceMemo(date, uid, snap.data()) : null),
+    (snap) => {
+      if (!snap.exists()) {
+        callback(null)
+        return
+      }
+      const entry = normalizePartnerJournal(date, uid, snap.data())
+      const hasContent =
+        Boolean(entry.q1) ||
+        Boolean(entry.q2) ||
+        Boolean(entry.shareYourDay) ||
+        Boolean(entry.photo) ||
+        Boolean(entry.voiceMemo)
+      callback(hasContent ? entry : null)
+    },
     (error) => onError?.(error),
   )
+}
+
+export async function getPartnerJournal(
+  date: string,
+  uid: string,
+): Promise<PartnerJournalEntry | null> {
+  const docId = `${date}_${uid}`
+  const snap = await getDoc(doc(db, 'journals', docId))
+  if (!snap.exists()) return null
+  const entry = normalizePartnerJournal(date, uid, snap.data())
+  const hasContent =
+    Boolean(entry.q1) ||
+    Boolean(entry.q2) ||
+    Boolean(entry.shareYourDay) ||
+    Boolean(entry.photo) ||
+    Boolean(entry.voiceMemo)
+  return hasContent ? entry : null
+}
+
+export async function savePartnerJournal(input: {
+  date: string
+  uid: string
+  authorName: string
+  q1: string
+  q2: string
+  shareYourDay: string
+  rating: number
+  photo: string | null
+  isNew: boolean
+}): Promise<PartnerJournalEntry> {
+  const docId = `${input.date}_${input.uid}`
+  const ref = doc(db, 'journals', docId)
+  const payload: Record<string, unknown> = {
+    date: input.date,
+    uid: input.uid,
+    authorName: input.authorName,
+    q1: input.q1,
+    q2: input.q2,
+    shareYourDay: input.shareYourDay,
+    rating: Math.min(100, Math.max(0, Math.round(input.rating))),
+    photo: input.photo,
+    updatedAt: serverTimestamp(),
+  }
+  if (input.isNew) payload.createdAt = serverTimestamp()
+  await setDoc(ref, payload, { merge: true })
+
+  return {
+    date: input.date,
+    uid: input.uid,
+    authorName: input.authorName,
+    q1: input.q1,
+    q2: input.q2,
+    shareYourDay: input.shareYourDay,
+    rating: Math.min(100, Math.max(0, Math.round(input.rating))),
+    photo: input.photo,
+    voiceMemo: null,
+    updatedAt: Date.now(),
+  }
 }
 
 export async function saveJournalVoiceMemo(input: {
@@ -507,21 +624,6 @@ export async function saveJournalVoiceMemo(input: {
 }): Promise<void> {
   const docId = `${input.date}_${input.uid}`
   const ref = doc(db, 'journals', docId)
-  if (!input.voiceMemo) {
-    await setDoc(
-      ref,
-      {
-        date: input.date,
-        uid: input.uid,
-        authorName: input.authorName,
-        voiceMemo: null,
-        durationSec: 0,
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true },
-    )
-    return
-  }
   await setDoc(
     ref,
     {
@@ -529,7 +631,84 @@ export async function saveJournalVoiceMemo(input: {
       uid: input.uid,
       authorName: input.authorName,
       voiceMemo: input.voiceMemo,
-      durationSec: input.durationSec ?? 0,
+      durationSec: input.voiceMemo ? (input.durationSec ?? 0) : 0,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  )
+}
+
+export async function sendJournalAppeal(
+  date: string,
+  targetUid: string,
+  from: { uid: string; name: string },
+  message: string,
+): Promise<void> {
+  const docId = `${date}_${targetUid}`
+  await setDoc(
+    doc(db, 'journals', docId),
+    {
+      appeal: {
+        fromId: from.uid,
+        fromName: from.name,
+        message,
+        status: 'pending',
+        createdAt: Date.now(),
+      },
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  )
+}
+
+export async function respondToJournalAppeal(
+  date: string,
+  authorUid: string,
+  accept: boolean,
+): Promise<void> {
+  const docId = `${date}_${authorUid}`
+  await updateDoc(doc(db, 'journals', docId), {
+    'appeal.status': accept ? 'accepted' : 'declined',
+    'appeal.respondedAt': Date.now(),
+    updatedAt: serverTimestamp(),
+  })
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Private Daily Secret Note (secrets/{YYYY-MM-DD}_{uid})                    */
+/* -------------------------------------------------------------------------- */
+
+export async function getPrivateDailySecret(
+  date: string,
+  uid: string,
+): Promise<PrivateDailySecret | null> {
+  const snap = await getDoc(doc(db, 'secrets', `${date}_${uid}`))
+  if (!snap.exists()) return null
+  const raw = asRecord(snap.data())
+  const content = asString(raw.content)
+  if (!content) return null
+  return {
+    date,
+    uid,
+    content,
+    privateOnly: true,
+    updatedAt: raw.updatedAt ? toMillis(raw.updatedAt) : undefined,
+  }
+}
+
+export async function savePrivateDailySecret(
+  date: string,
+  uid: string,
+  content: string,
+): Promise<void> {
+  const ref = doc(db, 'secrets', `${date}_${uid}`)
+  await setDoc(
+    ref,
+    {
+      date,
+      uid,
+      content,
+      privateOnly: true,
       updatedAt: serverTimestamp(),
     },
     { merge: true },
@@ -710,6 +889,7 @@ export function subscribeSecrets(
     collection(db, 'secrets'),
     (snap) => {
       const items = snap.docs
+        .filter((d) => !/^\d{4}-\d{2}-\d{2}_/.test(d.id) && !d.data()?.privateOnly)
         .map((d) => normalizeSecret(d.id, d.data()))
         .filter((item) => item.content.length > 0)
         .sort((a, b) => b.createdAt - a.createdAt)

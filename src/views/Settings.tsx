@@ -1,9 +1,11 @@
 import type { User as FirebaseUser } from 'firebase/auth'
 import { motion } from 'framer-motion'
 import {
+  Cake,
   CalendarDays,
   Check,
   Clock,
+  Copy,
   HeartHandshake,
   KeyRound,
   LoaderCircle,
@@ -11,8 +13,12 @@ import {
   Monitor,
   Moon,
   Palette,
+  Plane,
   Save,
+  Smartphone,
+  Sparkles,
   Sun,
+  Type,
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
@@ -20,17 +26,60 @@ import { useEffect, useState, type FormEvent } from 'react'
 import GlassCard from '../components/GlassCard'
 import { COMMON_TIMEZONES, DEFAULT_TIMEZONE, ZODIAC_SIGNS } from '../constants'
 import { changeUserPassword, signOutUser, updateCouple, updateUserProfile } from '../firebase'
+import type { FontController } from '../hooks/useFont'
 import { useToast } from '../hooks/useToast'
 import type { ThemeController } from '../hooks/useTheme'
-import type { Couple, ThemeMode, UserProfile } from '../types'
+import type { Couple, FontStyle, ThemeMode, UserProfile } from '../types'
 import { isValidDateKey, toDateKey } from '../utils/date'
+import { FESTIVALS, type FestivalId } from '../utils/festivals'
+import { copyToClipboard } from '../utils/text'
 
 interface SettingsProps {
   user: FirebaseUser
   profile: UserProfile | null
   couple: Couple
   theme: ThemeController
+  font: FontController
+  previewFestival: FestivalId | null
+  onPreviewFestivalChange: (id: FestivalId | null) => void
 }
+
+const FONT_OPTIONS: Array<{
+  id: FontStyle
+  label: string
+  sample: string
+  displayFont: string
+  bodyFont: string
+}> = [
+  {
+    id: 'modern',
+    label: 'Modern',
+    sample: 'Plus Jakarta + DM Sans',
+    displayFont: '"Plus Jakarta Sans", sans-serif',
+    bodyFont: '"DM Sans", sans-serif',
+  },
+  {
+    id: 'rounded',
+    label: 'Rounded',
+    sample: 'Fredoka + Nunito',
+    displayFont: '"Fredoka", sans-serif',
+    bodyFont: '"Nunito", sans-serif',
+  },
+  {
+    id: 'editorial',
+    label: 'Editorial',
+    sample: 'Playfair + DM Sans',
+    displayFont: '"Playfair Display", serif',
+    bodyFont: '"DM Sans", sans-serif',
+  },
+  {
+    id: 'minimal',
+    label: 'Minimal',
+    sample: 'Inter Clean',
+    displayFont: '"Inter", sans-serif',
+    bodyFont: '"Inter", sans-serif',
+  },
+]
 
 const THEME_OPTIONS: Array<{ id: ThemeMode; label: string; icon: LucideIcon }> = [
   { id: 'light', label: 'Light', icon: Sun },
@@ -38,25 +87,36 @@ const THEME_OPTIONS: Array<{ id: ThemeMode; label: string; icon: LucideIcon }> =
   { id: 'auto', label: 'Auto', icon: Monitor },
 ]
 
-/** Settings: profile name, relationship details, theme, and sign out. */
-export default function Settings({ user, profile, couple, theme }: SettingsProps) {
+/** Settings: profile, birthday, timezone, couple details, next visit, theme, fonts, festival preview, widgets. */
+export default function Settings({
+  user,
+  profile,
+  couple,
+  theme,
+  font,
+  previewFestival,
+  onPreviewFestivalChange,
+}: SettingsProps) {
   const toast = useToast()
   const todayKey = toDateKey()
 
   /* ------------------------------- Profile ------------------------------- */
   const [name, setName] = useState(profile?.name ?? '')
   const [timezone, setTimezone] = useState(profile?.timezone ?? DEFAULT_TIMEZONE)
+  const [birthday, setBirthday] = useState(profile?.birthday ?? '')
   const [savingName, setSavingName] = useState(false)
 
   useEffect(() => {
     if (profile?.name) setName(profile.name)
     if (profile?.timezone) setTimezone(profile.timezone)
-  }, [profile?.name, profile?.timezone])
+    setBirthday(profile?.birthday ?? '')
+  }, [profile?.name, profile?.timezone, profile?.birthday])
 
   const trimmedName = name.trim()
   const nameDirty =
     (trimmedName.length > 0 && trimmedName !== (profile?.name ?? '')) ||
-    timezone !== (profile?.timezone ?? DEFAULT_TIMEZONE)
+    timezone !== (profile?.timezone ?? DEFAULT_TIMEZONE) ||
+    (birthday || null) !== (profile?.birthday ?? null)
 
   const handleSaveName = async (event: FormEvent) => {
     event.preventDefault()
@@ -67,7 +127,11 @@ export default function Settings({ user, profile, couple, theme }: SettingsProps
     if (!nameDirty || savingName) return
     setSavingName(true)
     try {
-      await updateUserProfile(user.uid, { name: trimmedName, timezone })
+      await updateUserProfile(user.uid, {
+        name: trimmedName,
+        timezone,
+        birthday: isValidDateKey(birthday) ? birthday : null,
+      })
       toast.show('Profile updated', 'success')
     } catch {
       toast.show('Couldn’t update your profile. Check your connection and try again.', 'error')
@@ -80,6 +144,7 @@ export default function Settings({ user, profile, couple, theme }: SettingsProps
   const [peterName, setPeterName] = useState(couple.peterName)
   const [graceName, setGraceName] = useState(couple.graceName)
   const [startDate, setStartDate] = useState(couple.startDate)
+  const [nextVisit, setNextVisit] = useState(couple.nextVisit ?? '')
   const [peterZodiac, setPeterZodiac] = useState(couple.peterZodiac ?? '')
   const [graceZodiac, setGraceZodiac] = useState(couple.graceZodiac ?? '')
   const [savingCouple, setSavingCouple] = useState(false)
@@ -88,12 +153,14 @@ export default function Settings({ user, profile, couple, theme }: SettingsProps
     setPeterName(couple.peterName)
     setGraceName(couple.graceName)
     setStartDate(couple.startDate)
+    setNextVisit(couple.nextVisit ?? '')
     setPeterZodiac(couple.peterZodiac ?? '')
     setGraceZodiac(couple.graceZodiac ?? '')
   }, [
     couple.peterName,
     couple.graceName,
     couple.startDate,
+    couple.nextVisit,
     couple.peterZodiac,
     couple.graceZodiac,
   ])
@@ -102,6 +169,7 @@ export default function Settings({ user, profile, couple, theme }: SettingsProps
     peterName.trim() !== couple.peterName ||
     graceName.trim() !== couple.graceName ||
     startDate !== couple.startDate ||
+    (nextVisit || null) !== (couple.nextVisit ?? null) ||
     (peterZodiac || null) !== couple.peterZodiac ||
     (graceZodiac || null) !== couple.graceZodiac
 
@@ -129,6 +197,7 @@ export default function Settings({ user, profile, couple, theme }: SettingsProps
         peterName: cleanPeter.slice(0, 40),
         graceName: cleanGrace.slice(0, 40),
         startDate,
+        nextVisit: isValidDateKey(nextVisit) ? nextVisit : null,
         peterZodiac: peterZodiac || null,
         graceZodiac: graceZodiac || null,
       })
@@ -262,6 +331,20 @@ export default function Settings({ user, profile, couple, theme }: SettingsProps
               </select>
             </label>
 
+            <label className="mb-3 block">
+              <span className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+                <Cake size={13} className="text-rose" />
+                Your birthday (optional)
+              </span>
+              <input
+                type="date"
+                max={todayKey}
+                value={birthday}
+                onChange={(event) => setBirthday(event.target.value)}
+                className="field"
+              />
+            </label>
+
             <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface-2 px-3.5 py-2.5">
               <span className="min-w-0">
                 <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-faint">
@@ -349,6 +432,20 @@ export default function Settings({ user, profile, couple, theme }: SettingsProps
                 This day counts as Day 1. Changing it updates your days-together counter and
                 milestones.
               </span>
+            </label>
+
+            <label className="block">
+              <span className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+                <Plane size={13} className="text-matcha" />
+                Next visit date (optional countdown)
+              </span>
+              <input
+                type="date"
+                min={todayKey}
+                value={nextVisit}
+                onChange={(event) => setNextVisit(event.target.value)}
+                className="field"
+              />
             </label>
 
             <div className="grid grid-cols-2 gap-3">
@@ -458,6 +555,131 @@ export default function Settings({ user, profile, couple, theme }: SettingsProps
               ? `Following your device — currently ${theme.resolved}.`
               : `Always ${theme.mode}, on every visit to this device.`}
           </p>
+
+          {/* -------------------------- Font Style --------------------------- */}
+          <div className="mt-5 border-t border-line pt-4">
+            <div className="mb-2.5 flex items-center gap-2">
+              <Type size={14} className="text-lavender" />
+              <span className="text-xs font-bold text-ink">Font style</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {FONT_OPTIONS.map((opt) => {
+                const active = font.font === opt.id
+                return (
+                  <motion.button
+                    key={opt.id}
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => font.setFont(opt.id)}
+                    className={`rounded-2xl border px-3 py-2.5 text-left transition-colors ${
+                      active
+                        ? 'border-matcha bg-matcha-soft text-moss'
+                        : 'border-line bg-surface-2 text-ink-soft hover:text-ink'
+                    }`}
+                  >
+                    <span
+                      className="block text-sm font-bold leading-tight text-ink"
+                      style={{ fontFamily: opt.displayFont }}
+                    >
+                      {opt.label}
+                    </span>
+                    <span
+                      className="mt-0.5 block text-[10px] opacity-80"
+                      style={{ fontFamily: opt.bodyFont }}
+                    >
+                      {opt.sample}
+                    </span>
+                  </motion.button>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* ----------------------- Festival Preview ------------------------ */}
+          <div className="mt-5 border-t border-line pt-4">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-xs font-bold text-ink">
+                <Sparkles size={14} className="text-amber" />
+                Preview festival
+              </span>
+              {previewFestival && (
+                <button
+                  type="button"
+                  onClick={() => onPreviewFestivalChange(null)}
+                  className="text-[11px] font-bold text-rose"
+                >
+                  Reset to auto
+                </button>
+              )}
+            </div>
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+              {(Object.keys(FESTIVALS) as FestivalId[]).map((fid) => {
+                const active = previewFestival === fid
+                return (
+                  <button
+                    key={fid}
+                    type="button"
+                    onClick={() => onPreviewFestivalChange(active ? null : fid)}
+                    className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                      active
+                        ? 'border-amber bg-amber-soft text-ink'
+                        : 'border-line bg-surface-2 text-ink-soft hover:text-ink'
+                    }`}
+                  >
+                    {FESTIVALS[fid].title.replace('Happy ', '').replace('Merry ', '')}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </GlassCard>
+
+        {/* -------------------- Add to Home Screen & Widgets ------------------- */}
+        <GlassCard delay={0.16}>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-soft text-amber">
+              <Smartphone size={19} />
+            </div>
+            <div>
+              <h3 className="font-display text-lg font-bold text-ink">
+                Home Screen &amp; Widgets
+              </h3>
+              <p className="text-xs text-ink-soft">Install Love Notes as an app on your phone.</p>
+            </div>
+          </div>
+
+          <div className="mt-3.5 space-y-2.5 text-xs leading-relaxed text-ink-soft">
+            <div className="rounded-2xl border border-line bg-surface-2 p-3">
+              <p className="font-display font-bold text-ink">iPhone (Safari) &amp; Android (Chrome)</p>
+              <p className="mt-1">
+                On iPhone, tap <strong>Share → Add to Home Screen</strong>. On Android, tap{' '}
+                <strong>Menu → Install App</strong> for full-screen mode &amp; app shortcuts.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-line bg-surface-2 p-3">
+              <p className="font-display font-bold text-ink">About iOS / Android Lock-Screen Widgets</p>
+              <p className="mt-1">
+                Web PWAs can’t natively ship OS-level lock-screen widgets without a native wrapper
+                (like Capacitor or iOS <strong>Scriptable</strong>). If you ever want a Scriptable
+                widget on iPhone, you can point it to your Firestore REST endpoint:
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  const url =
+                    'https://firestore.googleapis.com/v1/projects/peterandgrace/databases/(default)/documents/couple/main'
+                  const ok = await copyToClipboard(url)
+                  toast.show(ok ? 'Firestore REST URL copied!' : 'Could not copy URL.', 'info')
+                }}
+                className="btn-ghost mt-2 w-full justify-between px-3 py-2 text-[11px]"
+              >
+                <span className="truncate font-mono">
+                  .../projects/peterandgrace/.../couple/main
+                </span>
+                <Copy size={13} className="shrink-0" />
+              </button>
+            </div>
+          </div>
         </GlassCard>
 
         {/* -------------------------- Password change -------------------------- */}

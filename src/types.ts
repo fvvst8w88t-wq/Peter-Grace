@@ -1,5 +1,7 @@
 export type ThemeMode = 'light' | 'dark' | 'auto'
 
+export type FontStyle = 'modern' | 'rounded' | 'editorial' | 'minimal'
+
 export type ViewKey = 'home' | 'journal' | 'love' | 'settings'
 
 export type LoveTab = 'quotes' | 'ask' | 'dares' | 'secrets'
@@ -20,6 +22,7 @@ export interface UserProfile {
   email: string
   photoURL: string | null
   timezone?: string
+  birthday?: string | null
   device?: DeviceStatus | null
   createdAt?: number
 }
@@ -36,6 +39,12 @@ export interface Note {
   createdAt: number
 }
 
+export interface HeartbeatPing {
+  fromId: string
+  fromName: string
+  at: number
+}
+
 /** Firestore: couple/main */
 export interface Couple {
   /** YYYY-MM-DD — the day the two of you became "us". */
@@ -50,17 +59,43 @@ export interface Couple {
   notes: Note[]
   /** Firebase UIDs that have signed in to this shared space. */
   members: string[]
+  /** Optional YYYY-MM-DD for next in-person visit countdown. */
+  nextVisit?: string | null
+  /** Latest "Thinking of you" heartbeat ping. */
+  ping?: HeartbeatPing | null
   updatedAt?: number
 }
 
-/** Firestore: journals/{YYYY-MM-DD}_{uid} — short voice memo per partner per day */
-export interface JournalVoiceMemo {
+/** Firestore: journals/{YYYY-MM-DD}_{uid} — per-partner daily journal entry */
+export interface PartnerJournalEntry {
   date: string
   uid: string
   authorName: string
-  /** Base64 audio data URL (WebM/MP4, <=30s) or null when cleared */
+  /** Q1: Which actions did you make me feel loved? */
+  q1: string
+  /** Q2: Which actions did I make you feel my love? */
+  q2: string
+  /** Share Your Day freeform reflection */
+  shareYourDay: string
+  /** 0–100 Love Meter rating for the day */
+  rating: number
+  /** Compressed JPEG data URL, or null */
+  photo: string | null
+  /** Base64 audio data URL (WebM/MP4, <=30s), or null */
   voiceMemo: string | null
   durationSec?: number
+  /** Appeal state when rating <= 50 */
+  appeal?: SecretAppeal | null
+  createdAt?: number
+  updatedAt?: number
+}
+
+/** Firestore: secrets/{YYYY-MM-DD}_{uid} — private daily secret note (only author can see) */
+export interface PrivateDailySecret {
+  date: string
+  uid: string
+  content: string
+  privateOnly: true
   updatedAt?: number
 }
 

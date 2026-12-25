@@ -18,11 +18,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=Plus+Jakarta+Sans:wght@500..800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=Fredoka:wght@500..700&family=Inter:wght@400..700&family=Nunito:wght@400..700&family=Playfair+Display:ital,wght@0,600..800;1,600&family=Plus+Jakarta+Sans:wght@500..800&display=swap"
       rel="stylesheet"
     />
     <script>
-      // Apply the saved theme before first paint so there is no light/dark flash.
+      // Apply the saved theme & font before first paint so there is no flash.
       ;(function () {
         try {
           var mode = localStorage.getItem('love-notes:theme') || 'auto'
@@ -31,6 +31,8 @@
             (mode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)
           document.documentElement.classList.toggle('dark', dark)
           document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+          var font = localStorage.getItem('love-notes:font') || 'modern'
+          document.documentElement.dataset.font = font
         } catch (e) {}
       })()
     </script>
