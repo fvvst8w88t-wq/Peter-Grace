@@ -71,7 +71,7 @@ export default function PullToRefresh({ onRefresh, children }: PullToRefreshProp
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
-      className="relative"
+      className="relative w-full min-w-0 overflow-x-hidden"
     >
       <AnimatePresence>
         {(pullY > 10 || refreshing) && (

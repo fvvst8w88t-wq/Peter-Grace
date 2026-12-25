@@ -537,12 +537,12 @@ export default function Journal({
 
   return (
     <PullToRefresh onRefresh={handleRefresh}>
-      <div className="space-y-5">
+      <div className="mx-auto w-full max-w-[520px] min-w-0 space-y-5 overflow-x-hidden">
         <motion.header
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="px-1"
+          className="min-w-0 px-1"
         >
           <p className="eyebrow">Daily journal</p>
           <h2 className="mt-1 font-display text-2xl font-extrabold text-ink sm:text-3xl">
@@ -554,7 +554,7 @@ export default function Journal({
         </motion.header>
 
         {/* ------------------- Minimalist Date Strip + Picker ------------------- */}
-        <div className="flex items-center gap-2">
+        <div className="flex w-full min-w-0 max-w-full items-center gap-2 overflow-hidden">
           <button
             type="button"
             onClick={() => navigate(-1)}
@@ -564,7 +564,8 @@ export default function Journal({
             <ChevronLeft size={16} />
           </button>
 
-          <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <div className="no-scrollbar flex w-full max-w-full items-center gap-1.5 overflow-x-auto py-0.5">
             {stripDays.map((day) => {
               const selected = day === selectedDate
               const isToday = day === todayKey
@@ -602,6 +603,7 @@ export default function Journal({
                 </motion.button>
               )
             })}
+            </div>
           </div>
 
           <button
@@ -651,7 +653,7 @@ export default function Journal({
 
         {/* ------------------------- Main Journal Card ------------------------- */}
         <div
-          className="touch-pan-y"
+          className="touch-pan-y w-full min-w-0 max-w-full overflow-x-hidden"
           style={{ touchAction: 'pan-y' }}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
@@ -665,8 +667,9 @@ export default function Journal({
               animate="center"
               exit="exit"
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full min-w-0 max-w-full"
             >
-              <div className="glass rounded-[28px] p-4 sm:p-6">
+              <div className="glass w-full min-w-0 max-w-full rounded-[28px] p-4 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate font-display text-lg font-extrabold text-ink">
@@ -975,7 +978,7 @@ export default function Journal({
         </div>
 
         {/* -------------------- Partner's Page (Mutual Unlock) -------------------- */}
-        <div className="glass rounded-[28px] p-4 sm:p-6">
+        <div className="glass w-full min-w-0 max-w-full rounded-[28px] p-4 sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               {partnerUnlocked ? (
@@ -1107,8 +1110,8 @@ export default function Journal({
         </div>
 
         {/* -------------------- Private Secret Note (Author Only) -------------------- */}
-        <div className="glass rounded-[28px] p-4 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="glass w-full min-w-0 max-w-full rounded-[28px] p-4 sm:p-6">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-lavender-soft text-lavender">
                 <EyeOff size={16} />

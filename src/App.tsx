@@ -233,7 +233,7 @@ function Shell({ user, theme, font }: ShellProps) {
   return (
     <>
       <FestivalOverlay festival={activeFestival} />
-      <header className="relative z-10 mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 pb-1 pt-[max(14px,env(safe-area-inset-top))] sm:px-6 sm:pt-6">
+      <header className="relative z-10 mx-auto flex w-full max-w-[520px] min-w-0 items-center justify-between gap-3 overflow-x-hidden px-4 pb-1 pt-[max(14px,env(safe-area-inset-top))] sm:px-6 sm:pt-6">
         <div className="flex min-w-0 items-center gap-3">
           <BrandLogo className="h-11 w-11 rounded-2xl" />
           <div className="min-w-0">
@@ -258,7 +258,7 @@ function Shell({ user, theme, font }: ShellProps) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -10, transition: { duration: 0.16, ease: 'easeIn' } }}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          className="app-scroll-shell relative z-10 mx-auto w-full max-w-2xl px-4 sm:px-6 sm:pt-6"
+          className="app-scroll-shell relative z-10 mx-auto w-full max-w-[520px] min-w-0 overflow-x-hidden px-4 sm:px-6 sm:pt-6"
         >
           {view === 'home' && (
             <Home
