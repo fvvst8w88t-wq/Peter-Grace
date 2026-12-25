@@ -22,10 +22,12 @@ import {
   getDoc,
   getFirestore,
   onSnapshot,
+  query,
   runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   type DocumentData,
   type Unsubscribe,
 } from 'firebase/firestore'
@@ -253,7 +255,10 @@ export function subscribeProfile(
   return onSnapshot(
     doc(db, 'users', uid),
     (snap) => callback(snap.exists() ? normalizeUser(uid, snap.data()) : null),
-    (error) => onError?.(error),
+    (error) => {
+      console.error('[Firestore] subscribeProfile error:', error)
+      onError?.(error)
+    },
   )
 }
 
@@ -342,7 +347,10 @@ export function subscribeCouple(
   return onSnapshot(
     COUPLE_DOC(),
     (snap) => callback(snap.exists() ? normalizeCouple(snap.data()) : null),
-    (error) => onError?.(error),
+    (error) => {
+      console.error('[Firestore] subscribeCouple error:', error)
+      onError?.(error)
+    },
   )
 }
 
@@ -553,7 +561,10 @@ export function subscribePartnerJournal(
         Boolean(entry.voiceMemo)
       callback(hasContent ? entry : null)
     },
-    (error) => onError?.(error),
+    (error) => {
+      console.error('[Firestore] subscribePartnerJournal error:', error)
+      onError?.(error)
+    },
   )
 }
 
@@ -757,7 +768,10 @@ export function subscribeQA(
         .sort((a, b) => b.createdAt - a.createdAt)
       callback(items)
     },
-    (error) => onError?.(error),
+    (error) => {
+      console.error('[Firestore] subscribeQA error:', error)
+      onError?.(error)
+    },
   )
 }
 
@@ -816,7 +830,10 @@ export function subscribeDares(
         .sort((a, b) => b.createdAt - a.createdAt)
       callback(items)
     },
-    (error) => onError?.(error),
+    (error) => {
+      console.error('[Firestore] subscribeDares error:', error)
+      onError?.(error)
+    },
   )
 }
 
@@ -884,8 +901,12 @@ function normalizeSecret(id: string, data: DocumentData): Secret {
 export function subscribeSecrets(
   callback: (items: Secret[]) => void,
   onError?: (error: Error) => void,
+  fallbackAuthorId?: string,
 ): Unsubscribe {
-  return onSnapshot(
+  let activeUnsub: Unsubscribe = () => undefined
+  let cancelled = false
+
+  activeUnsub = onSnapshot(
     collection(db, 'secrets'),
     (snap) => {
       const items = snap.docs
@@ -895,8 +916,35 @@ export function subscribeSecrets(
         .sort((a, b) => b.createdAt - a.createdAt)
       callback(items)
     },
-    (error) => onError?.(error),
+    (error) => {
+      console.error('[Firestore] subscribeSecrets error:', error)
+      if (fallbackAuthorId && !cancelled) {
+        const ownQuery = query(collection(db, 'secrets'), where('authorId', '==', fallbackAuthorId))
+        activeUnsub = onSnapshot(
+          ownQuery,
+          (snap) => {
+            const items = snap.docs
+              .filter((d) => !/^\d{4}-\d{2}-\d{2}_/.test(d.id) && !d.data()?.privateOnly)
+              .map((d) => normalizeSecret(d.id, d.data()))
+              .filter((item) => item.content.length > 0)
+              .sort((a, b) => b.createdAt - a.createdAt)
+            callback(items)
+          },
+          (fallbackErr) => {
+            console.error('[Firestore] subscribeSecrets fallback error:', fallbackErr)
+            onError?.(fallbackErr)
+          },
+        )
+        return
+      }
+      onError?.(error)
+    },
   )
+
+  return () => {
+    cancelled = true
+    activeUnsub()
+  }
 }
 
 export async function createSecret(input: {

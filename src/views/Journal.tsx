@@ -1,7 +1,6 @@
 import type { User as FirebaseUser } from 'firebase/auth'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  AlertCircle,
   Calendar,
   Check,
   ChevronLeft,
@@ -144,7 +143,6 @@ export default function Journal({
   const [sendingAppeal, setSendingAppeal] = useState(false)
 
   const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
   const [hydratedFor, setHydratedFor] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -166,7 +164,6 @@ export default function Journal({
     let cancelled = false
     setHydratedFor(null)
     setLoading(true)
-    setLoadError(false)
 
     const localDraft = readDraft(user.uid, selectedDate)
     if (localDraft) {
@@ -189,8 +186,14 @@ export default function Journal({
     ;(async () => {
       try {
         const [serverEntry, serverSecret] = await Promise.all([
-          getPartnerJournal(selectedDate, user.uid),
-          getPrivateDailySecret(selectedDate, user.uid),
+          getPartnerJournal(selectedDate, user.uid).catch((err) => {
+            console.error('[Firestore] getPartnerJournal error:', err)
+            return null
+          }),
+          getPrivateDailySecret(selectedDate, user.uid).catch((err) => {
+            console.error('[Firestore] getPrivateDailySecret error:', err)
+            return null
+          }),
         ])
         if (cancelled) return
         setMyEntry(serverEntry)
@@ -204,9 +207,6 @@ export default function Journal({
         const secretVal = serverSecret?.content ?? ''
         setSecretText(secretVal)
         setSavedSecretText(secretVal)
-      } catch {
-        if (cancelled) return
-        setLoadError(true)
       } finally {
         if (!cancelled) {
           setLoading(false)
@@ -523,7 +523,7 @@ export default function Journal({
 
   const nothingToSave = !q1.trim() && !q2.trim() && !shareYourDay.trim() && !photo
   const upToDate = Boolean(myEntry) && !isDirty
-  const saveDisabled = saving || loading || loadError || nothingToSave || upToDate
+  const saveDisabled = saving || loading || nothingToSave || upToDate
 
   // Strict Mutual Unlock Rule:
   // Partner's notes are visible ONLY if I have saved my own entry for this day,
@@ -706,25 +706,8 @@ export default function Journal({
                   </span>
                 </div>
 
-                {loadError ? (
-                  <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border border-rose/30 bg-blush-soft px-4 py-8 text-center">
-                    <AlertCircle size={22} className="text-rose" />
-                    <p className="font-display text-sm font-bold text-ink">
-                      We couldn’t open this page
-                    </p>
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.96 }}
-                      onClick={() => setReloadToken((token) => token + 1)}
-                      className="btn-ghost px-4 py-2 text-xs"
-                    >
-                      <RotateCcw size={14} />
-                      Try again
-                    </motion.button>
-                  </div>
-                ) : (
-                  <div className="mt-4 space-y-4">
-                    {/* Question 1 */}
+                <div className="mt-4 space-y-4">
+                  {/* Question 1 */}
                     <label className="block">
                       <span className="mb-1.5 block font-display text-xs font-bold text-ink">
                         1. {JOURNAL_QUESTIONS.q1}
@@ -887,7 +870,7 @@ export default function Journal({
 
                     {/* Voice memo of the day */}
                     <VoiceMemoRecorder
-                      disabled={loading || loadError}
+                      disabled={loading}
                       saving={savingVoice}
                       onSave={handleSaveVoiceMemo}
                       onError={(msg) => toast.show(msg, 'error')}
@@ -986,7 +969,6 @@ export default function Journal({
                       </AnimatePresence>
                     </div>
                   </div>
-                )}
               </div>
             </motion.div>
           </AnimatePresence>

@@ -35,13 +35,15 @@ export default function SecretsPanel({ userId, userName, partnerName }: SecretsP
         setLoading(false)
         setLoadError(false)
       },
-      () => {
+      (err) => {
+        console.error('[SecretsPanel] failed to load letters:', err)
         setLoadError(true)
         setLoading(false)
       },
+      userId,
     )
     return unsubscribe
-  }, [reloadKey])
+  }, [reloadKey, userId])
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()

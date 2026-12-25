@@ -39,7 +39,7 @@ export default function BottomNav({ current, onChange }: BottomNavProps) {
                 onClick={() => onChange(item.id)}
                 aria-current={active ? 'page' : undefined}
                 whileTap={{ scale: 0.94 }}
-                className={`relative flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2.5 font-display text-[13px] font-semibold transition-colors duration-300 sm:py-3 ${
+                className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-2 font-display transition-colors duration-300 ${
                   active ? 'text-btn-ink' : 'text-ink-soft hover:text-ink'
                 }`}
               >
@@ -50,13 +50,15 @@ export default function BottomNav({ current, onChange }: BottomNavProps) {
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                   />
                 )}
-                <span className="relative z-10 flex items-center gap-1.5">
+                <span className="relative z-10 flex flex-col items-center justify-center gap-0.5 overflow-visible">
                   <Icon
-                    size={18}
+                    className="h-5 w-5 shrink-0"
                     strokeWidth={active ? 2.4 : 2}
                     fill={active && item.id === 'love' ? 'currentColor' : 'none'}
                   />
-                  <span>{item.label}</span>
+                  <span className="whitespace-nowrap text-[11px] font-semibold leading-none">
+                    {item.label}
+                  </span>
                 </span>
               </motion.button>
             )

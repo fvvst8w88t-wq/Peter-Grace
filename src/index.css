@@ -189,6 +189,7 @@
   textarea,
   select {
     font-size: 16px;
+    touch-action: manipulation;
   }
 
   button,
@@ -364,6 +365,11 @@
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--ink-faint);
+  }
+
+  .app-scroll-shell {
+    padding-top: max(14px, env(safe-area-inset-top));
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
 
   .no-scrollbar {
