@@ -22,7 +22,7 @@ export default async function handler(req: {
 
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) {
-    res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' })
+    res.status(500).json({ error: 'Missing GEMINI_API_KEY environment variable.' })
     return
   }
 
@@ -95,8 +95,15 @@ export default async function handler(req: {
 
     if (!response.ok) {
       const errText = await response.text()
-      console.error('[api/coach] Gemini error:', response.status, errText)
-      res.status(502).json({ error: 'The AI coach could not respond right now.' })
+      let detail = errText
+      try {
+        const parsed = JSON.parse(errText) as { error?: { message?: string } }
+        if (parsed?.error?.message) detail = parsed.error.message
+      } catch {
+        // keep raw text
+      }
+      console.error('[api/coach] Gemini error:', response.status, detail)
+      res.status(response.status).json({ error: 'Gemini API error: ' + detail })
       return
     }
 
@@ -110,8 +117,8 @@ export default async function handler(req: {
     }
 
     res.status(200).json({ reply })
-  } catch (error) {
-    console.error('[api/coach] Request failed:', error)
-    res.status(500).json({ error: 'Failed to reach AI coach service.' })
+  } catch (err) {
+    console.error('[api/coach] Request failed:', err)
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
   }
 }
