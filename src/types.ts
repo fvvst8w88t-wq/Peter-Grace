@@ -2,9 +2,9 @@ export type ThemeMode = 'light' | 'dark' | 'auto'
 
 export type FontStyle = 'modern' | 'rounded' | 'editorial' | 'minimal'
 
-export type ViewKey = 'home' | 'journal' | 'love' | 'settings'
+export type ViewKey = 'home' | 'journal' | 'love' | 'coach' | 'settings'
 
-export type LoveTab = 'quotes' | 'ask' | 'dares' | 'secrets'
+export type LoveTab = 'quotes' | 'ask' | 'dares' | 'wishlist' | 'secrets'
 
 /** Battery & charging status synced via Battery API or manual iOS picker. */
 export interface DeviceStatus {
@@ -15,14 +15,23 @@ export interface DeviceStatus {
   manual?: boolean
 }
 
+export interface EmotionOfDay {
+  label: string
+  icon: string
+  color: string
+  updatedAt: number
+}
+
 /** Firestore: users/{uid} */
 export interface UserProfile {
   uid: string
   name: string
   email: string
   photoURL: string | null
+  avatar?: string | null
   timezone?: string
   birthday?: string | null
+  emotion?: EmotionOfDay | null
   device?: DeviceStatus | null
   createdAt?: number
 }
@@ -45,6 +54,12 @@ export interface HeartbeatPing {
   at: number
 }
 
+export interface MonthlyGoal {
+  title: string
+  progress: number
+  updatedAt: number
+}
+
 /** Firestore: couple/main */
 export interface Couple {
   /** YYYY-MM-DD — the day the two of you became "us". */
@@ -63,6 +78,8 @@ export interface Couple {
   nextVisit?: string | null
   /** Latest "Thinking of you" heartbeat ping. */
   ping?: HeartbeatPing | null
+  /** Current month's shared goal. */
+  monthlyGoal?: MonthlyGoal | null
   updatedAt?: number
 }
 
@@ -156,6 +173,30 @@ export interface QA {
 }
 
 export type DareStatus = 'pending' | 'accepted' | 'done'
+
+export type WishlistCategory = 'movies' | 'books' | 'trips' | 'plans' | 'other'
+
+/** Firestore: wishlists/{autoId} */
+export interface WishlistItem {
+  id: string
+  title: string
+  category: WishlistCategory
+  done: boolean
+  addedById: string
+  addedByName: string
+  createdAt: number
+  updatedAt?: number
+}
+
+/** Firestore: coachMessages/{autoId} */
+export interface CoachMessage {
+  id: string
+  senderId: string
+  senderName: string
+  role: 'user' | 'assistant'
+  text: string
+  ts: number
+}
 
 /** Firestore: dares/{autoId} */
 export interface Dare {

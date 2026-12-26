@@ -12,11 +12,12 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import EmotionOfDayCard from '../components/EmotionOfDayCard'
 import { FestivalBanner } from '../components/FestivalOverlay'
 import GlassCard from '../components/GlassCard'
 import { HeartBurstOverlay, useHeartBurst } from '../components/HeartBurst'
 import LdrWidgets from '../components/LdrWidgets'
-import LoveMeter from '../components/LoveMeter'
+import MonthlyGoalCard from '../components/MonthlyGoalCard'
 import PullToRefresh from '../components/PullToRefresh'
 import { MILESTONES, MOODS } from '../constants'
 import { addNote, deleteNote, sendHeartbeatPing } from '../firebase'
@@ -41,7 +42,6 @@ interface HomeProps {
   partnerProfile: UserProfile | null
   couple: Couple
   festival: FestivalInfo | null
-  onLoveMeterCommit: (value: number) => void
 }
 
 function useNow(intervalMs = 60_000): number {
@@ -102,7 +102,6 @@ export default function Home({
   partnerProfile,
   couple,
   festival,
-  onLoveMeterCommit,
 }: HomeProps) {
   const toast = useToast()
   const [refreshOffset, setRefreshOffset] = useState(0)
@@ -143,6 +142,9 @@ export default function Home({
       : couple.peterName
   const partnerName = partnerProfile?.name ?? partnerFallback
   const firstName = myName.split(/\s+/)[0]
+
+  const myAvatar = profile?.avatar ?? profile?.photoURL ?? null
+  const partnerAvatar = partnerProfile?.avatar ?? partnerProfile?.photoURL ?? null
 
   const days = daysTogether(couple.startDate)
   const animatedDays = useCountUp(days, 1300)
@@ -370,7 +372,7 @@ export default function Home({
           </div>
 
           <div className="mt-5 flex items-end justify-center gap-3 sm:gap-5">
-            <PersonAvatar name={myName} photoURL={profile?.photoURL ?? null} delay={0.2} />
+            <PersonAvatar name={myName} photoURL={myAvatar} delay={0.2} />
             <motion.div
               className="glass-strong mb-7 flex h-10 w-10 items-center justify-center rounded-full text-rose"
               animate={{ scale: [1, 1.14, 1] }}
@@ -378,7 +380,7 @@ export default function Home({
             >
               <Heart size={16} fill="currentColor" />
             </motion.div>
-            <PersonAvatar name={partnerName} photoURL={partnerProfile?.photoURL ?? null} delay={0.28} />
+            <PersonAvatar name={partnerName} photoURL={partnerAvatar} delay={0.28} />
           </div>
 
           <div className="mt-6 rounded-2xl border border-line bg-surface-2 p-4 backdrop-blur-md">
@@ -516,32 +518,34 @@ export default function Home({
               </motion.button>
             </div>
 
-            <div
-              className="no-scrollbar mt-1 flex gap-2 overflow-x-auto px-1 pb-1 pt-1.5"
-              role="group"
-              aria-label="Add a mood"
-            >
-              {MOODS.map((item) => {
-                const Icon = item.icon
-                const selected = mood === item.id
-                return (
-                  <motion.button
-                    key={item.id}
-                    type="button"
-                    whileTap={{ scale: 0.94 }}
-                    aria-pressed={selected}
-                    onClick={() => setMood(selected ? null : item.id)}
-                    className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors duration-200 ${
-                      selected
-                        ? 'border-blush bg-blush-soft text-rose'
-                        : 'border-line bg-surface-2 text-ink-soft hover:text-ink'
-                    }`}
-                  >
-                    <Icon size={13} strokeWidth={2.2} />
-                    {item.label}
-                  </motion.button>
-                )
-              })}
+            <div className="mt-1.5 w-full min-w-0 overflow-hidden">
+              <div
+                className="no-scrollbar flex w-full flex-nowrap items-center gap-2 overflow-x-auto px-0.5 py-1"
+                role="group"
+                aria-label="Add a mood"
+              >
+                {MOODS.map((item) => {
+                  const Icon = item.icon
+                  const selected = mood === item.id
+                  return (
+                    <motion.button
+                      key={item.id}
+                      type="button"
+                      whileTap={{ scale: 0.94 }}
+                      aria-pressed={selected}
+                      onClick={() => setMood(selected ? null : item.id)}
+                      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors duration-200 ${
+                        selected
+                          ? 'border-blush bg-blush-soft text-rose'
+                          : 'border-line bg-surface-2 text-ink-soft hover:text-ink'
+                      }`}
+                    >
+                      <Icon size={13} strokeWidth={2.2} />
+                      {item.label}
+                    </motion.button>
+                  )
+                })}
+              </div>
             </div>
           </div>
         </form>
@@ -632,14 +636,19 @@ export default function Home({
         </div>
       </GlassCard>
 
-      {/* ----------------------------- Love meter ----------------------------- */}
-      <motion.div
-        initial={{ opacity: 0, y: 18 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ type: 'spring', stiffness: 230, damping: 26, delay: 0.2 }}
-      >
-        <LoveMeter value={couple.loveMeter} onCommit={onLoveMeterCommit} />
-      </motion.div>
+      {/* ------------------------ Emotion of the Day ------------------------ */}
+      <EmotionOfDayCard
+        uid={user.uid}
+        myName={myName}
+        partnerName={partnerName}
+        myAvatar={myAvatar}
+        partnerAvatar={partnerAvatar}
+        myEmotion={profile?.emotion}
+        partnerEmotion={partnerProfile?.emotion}
+      />
+
+      {/* ------------------------ Goal of the Month ------------------------- */}
+      <MonthlyGoalCard goal={couple.monthlyGoal} />
       </div>
     </PullToRefresh>
   )

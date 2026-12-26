@@ -51,3 +51,34 @@ export async function fileToCompressedDataUrl(file: File): Promise<string> {
     URL.revokeObjectURL(objectUrl)
   }
 }
+
+/**
+ * Center-crops an image file to a 256×256 JPEG square (quality 0.72) for
+ * storing user avatars directly inside Firestore `users/{uid}.avatar`.
+ */
+export async function fileToSquareAvatarDataUrl(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Please choose an image file.')
+  }
+  const objectUrl = URL.createObjectURL(file)
+  try {
+    const img = await loadImage(objectUrl)
+    const size = 256
+    const srcSide = Math.min(img.naturalWidth, img.naturalHeight)
+    const sx = Math.max(0, Math.round((img.naturalWidth - srcSide) / 2))
+    const sy = Math.max(0, Math.round((img.naturalHeight - srcSide) / 2))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = size
+    canvas.height = size
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Your browser could not process that photo.')
+
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, size, size)
+    ctx.drawImage(img, sx, sy, srcSide, srcSide, 0, 0, size, size)
+    return canvas.toDataURL('image/jpeg', 0.72)
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}

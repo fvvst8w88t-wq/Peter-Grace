@@ -20,6 +20,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   getFirestore,
   onSnapshot,
   query,
@@ -28,17 +29,21 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   type DocumentData,
   type Unsubscribe,
 } from 'firebase/firestore'
 import { DAY_MS, DEFAULT_TIMEZONE } from './constants'
 import type {
+  CoachMessage,
   Couple,
   Dare,
   DareStatus,
   DeviceStatus,
+  EmotionOfDay,
   HeartbeatPing,
   JournalEntry,
+  MonthlyGoal,
   Note,
   PartnerJournalEntry,
   PrivateDailySecret,
@@ -47,6 +52,8 @@ import type {
   Secret,
   SecretAppeal,
   UserProfile,
+  WishlistCategory,
+  WishlistItem,
 } from './types'
 import { isValidDateKey, toDateKey } from './utils/date'
 
@@ -204,6 +211,19 @@ function normalizeDevice(raw: unknown): DeviceStatus | null {
   }
 }
 
+function normalizeEmotion(raw: unknown): EmotionOfDay | null {
+  if (!raw || typeof raw !== 'object') return null
+  const data = asRecord(raw)
+  const label = asString(data.label)
+  if (!label) return null
+  return {
+    label,
+    icon: asString(data.icon) || '🤍',
+    color: asString(data.color) || 'matcha',
+    updatedAt: toMillis(data.updatedAt),
+  }
+}
+
 function normalizeUser(uid: string, data: DocumentData): UserProfile {
   const raw = asRecord(data)
   const bday = asString(raw.birthday)
@@ -212,8 +232,10 @@ function normalizeUser(uid: string, data: DocumentData): UserProfile {
     name: asString(raw.name) || asString(raw.displayName) || 'Lovebird',
     email: asString(raw.email),
     photoURL: asString(raw.photoURL) || null,
+    avatar: asString(raw.avatar) || null,
     timezone: asString(raw.timezone) || DEFAULT_TIMEZONE,
     birthday: isValidDateKey(bday) ? bday : null,
+    emotion: normalizeEmotion(raw.emotion),
     device: normalizeDevice(raw.device),
     createdAt: toMillis(raw.createdAt),
   }
@@ -280,6 +302,8 @@ export async function updateUserProfile(
     name?: string
     timezone?: string
     birthday?: string | null
+    avatar?: string | null
+    emotion?: EmotionOfDay | null
     device?: DeviceStatus | null
   },
 ): Promise<void> {
@@ -316,6 +340,21 @@ function normalizePing(raw: unknown): HeartbeatPing | null {
   }
 }
 
+function normalizeMonthlyGoal(raw: unknown): MonthlyGoal | null {
+  if (!raw || typeof raw !== 'object') return null
+  const data = asRecord(raw)
+  const title = asString(data.title)
+  if (!title) return null
+  return {
+    title,
+    progress:
+      typeof data.progress === 'number' && Number.isFinite(data.progress)
+        ? Math.min(100, Math.max(0, Math.round(data.progress)))
+        : 0,
+    updatedAt: toMillis(data.updatedAt),
+  }
+}
+
 function normalizeCouple(data: DocumentData): Couple {
   const raw = asRecord(data)
   const startDateCandidate = raw.startDate ?? raw.start ?? raw.anniversary ?? raw.togetherSince
@@ -336,6 +375,7 @@ function normalizeCouple(data: DocumentData): Couple {
     members: asStringArray(raw.members),
     nextVisit: isValidDateKey(nextVisitCandidate) ? nextVisitCandidate : null,
     ping: normalizePing(raw.ping),
+    monthlyGoal: normalizeMonthlyGoal(raw.monthlyGoal),
     updatedAt: raw.updatedAt ? toMillis(raw.updatedAt) : undefined,
   }
 }
@@ -381,7 +421,14 @@ export async function ensureCoupleMembership(uid: string): Promise<void> {
 export type CouplePatch = Partial<
   Pick<
     Couple,
-    'startDate' | 'peterName' | 'graceName' | 'peterZodiac' | 'graceZodiac' | 'loveMeter' | 'nextVisit'
+    | 'startDate'
+    | 'peterName'
+    | 'graceName'
+    | 'peterZodiac'
+    | 'graceZodiac'
+    | 'loveMeter'
+    | 'nextVisit'
+    | 'monthlyGoal'
   >
 >
 
@@ -1001,4 +1048,129 @@ export async function unsealSecret(secretId: string): Promise<void> {
 
 export async function deleteSecret(secretId: string): Promise<void> {
   await deleteDoc(doc(db, 'secrets', secretId))
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Shared Wishlists (wishlists)                                              */
+/* -------------------------------------------------------------------------- */
+
+function normalizeWishlistItem(id: string, data: DocumentData): WishlistItem {
+  const raw = asRecord(data)
+  const cat = asString(raw.category)
+  const category: WishlistCategory =
+    cat === 'movies' || cat === 'books' || cat === 'trips' || cat === 'plans' ? cat : 'other'
+  return {
+    id,
+    title: asString(raw.title),
+    category,
+    done: asBool(raw.done, false),
+    addedById: asString(raw.addedById),
+    addedByName: asString(raw.addedByName) || 'Lovebird',
+    createdAt: toMillis(raw.createdAt),
+    updatedAt: raw.updatedAt ? toMillis(raw.updatedAt) : undefined,
+  }
+}
+
+export function subscribeWishlists(
+  callback: (items: WishlistItem[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    collection(db, 'wishlists'),
+    (snap) => {
+      const items = snap.docs
+        .map((d) => normalizeWishlistItem(d.id, d.data()))
+        .filter((item) => item.title.length > 0)
+        .sort((a, b) => Number(a.done) - Number(b.done) || b.createdAt - a.createdAt)
+      callback(items)
+    },
+    (error) => {
+      console.error('[Firestore] subscribeWishlists error:', error)
+      onError?.(error)
+    },
+  )
+}
+
+export async function addWishlistItem(input: {
+  title: string
+  category: WishlistCategory
+  addedById: string
+  addedByName: string
+}): Promise<void> {
+  await addDoc(collection(db, 'wishlists'), {
+    title: input.title,
+    category: input.category,
+    done: false,
+    addedById: input.addedById,
+    addedByName: input.addedByName,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  })
+}
+
+export async function toggleWishlistItem(id: string, done: boolean): Promise<void> {
+  await updateDoc(doc(db, 'wishlists', id), { done, updatedAt: serverTimestamp() })
+}
+
+export async function deleteWishlistItem(id: string): Promise<void> {
+  await deleteDoc(doc(db, 'wishlists', id))
+}
+
+/* -------------------------------------------------------------------------- */
+/*  AI Relationship Coach Chat (coachMessages)                                */
+/* -------------------------------------------------------------------------- */
+
+function normalizeCoachMessage(id: string, data: DocumentData): CoachMessage {
+  const raw = asRecord(data)
+  return {
+    id,
+    senderId: asString(raw.senderId),
+    senderName: asString(raw.senderName) || 'Lovebird',
+    role: raw.role === 'assistant' ? 'assistant' : 'user',
+    text: asString(raw.text),
+    ts: toMillis(raw.ts),
+  }
+}
+
+export function subscribeCoachMessages(
+  callback: (items: CoachMessage[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    collection(db, 'coachMessages'),
+    (snap) => {
+      const items = snap.docs
+        .map((d) => normalizeCoachMessage(d.id, d.data()))
+        .filter((item) => item.text.length > 0)
+        .sort((a, b) => a.ts - b.ts)
+      callback(items)
+    },
+    (error) => {
+      console.error('[Firestore] subscribeCoachMessages error:', error)
+      onError?.(error)
+    },
+  )
+}
+
+export async function addCoachMessage(input: {
+  senderId: string
+  senderName: string
+  role: 'user' | 'assistant'
+  text: string
+}): Promise<void> {
+  await addDoc(collection(db, 'coachMessages'), {
+    senderId: input.senderId,
+    senderName: input.senderName,
+    role: input.role,
+    text: input.text,
+    ts: Date.now(),
+  })
+}
+
+export async function clearCoachMessages(): Promise<void> {
+  const snap = await getDocs(collection(db, 'coachMessages'))
+  if (snap.empty) return
+  const batch = writeBatch(db)
+  snap.docs.forEach((d) => batch.delete(d.ref))
+  await batch.commit()
 }

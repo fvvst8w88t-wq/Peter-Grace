@@ -1,5 +1,5 @@
 import { LayoutGroup, motion } from 'framer-motion'
-import { BookOpen, Heart, House, Settings, type LucideIcon } from 'lucide-react'
+import { BookOpen, Heart, House, MessageSquareHeart, Settings, type LucideIcon } from 'lucide-react'
 import type { ViewKey } from '../types'
 
 interface NavItem {
@@ -12,6 +12,7 @@ const ITEMS: NavItem[] = [
   { id: 'home', label: 'Home', icon: House },
   { id: 'journal', label: 'Journal', icon: BookOpen },
   { id: 'love', label: 'Love', icon: Heart },
+  { id: 'coach', label: 'Coach', icon: MessageSquareHeart },
   { id: 'settings', label: 'Settings', icon: Settings },
 ]
 
@@ -56,7 +57,7 @@ export default function BottomNav({ current, onChange }: BottomNavProps) {
                     strokeWidth={active ? 2.4 : 2}
                     fill={active && item.id === 'love' ? 'currentColor' : 'none'}
                   />
-                  <span className="whitespace-nowrap text-[11px] font-semibold leading-none">
+                  <span className="whitespace-nowrap text-[10px] font-semibold leading-none sm:text-[11px]">
                     {item.label}
                   </span>
                 </span>

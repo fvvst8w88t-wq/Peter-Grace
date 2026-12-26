@@ -1,11 +1,12 @@
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
-import { Dices, Mail, MessageCircleHeart, Quote, type LucideIcon } from 'lucide-react'
+import { Dices, ListTodo, Mail, MessageCircleHeart, Quote, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import type { LoveTab } from '../types'
 import AskPanel from './love/AskPanel'
 import DaresPanel from './love/DaresPanel'
 import QuotesPanel from './love/QuotesPanel'
 import SecretsPanel from './love/SecretsPanel'
+import WishlistPanel from './love/WishlistPanel'
 
 interface LoveCornerProps {
   userId: string
@@ -24,6 +25,7 @@ const TABS: TabDef[] = [
   { id: 'quotes', label: 'Quotes', icon: Quote },
   { id: 'ask', label: 'Ask', icon: MessageCircleHeart },
   { id: 'dares', label: 'Dares', icon: Dices },
+  { id: 'wishlist', label: 'Wishlist', icon: ListTodo },
   { id: 'secrets', label: 'Secrets', icon: Mail },
 ]
 
@@ -50,7 +52,7 @@ export default function LoveCorner({ userId, userName, partnerId, partnerName }:
 
       <div className="glass-strong sticky top-3 z-30 mb-5 rounded-full p-1.5">
         <LayoutGroup id="love-tabs">
-          <div className="grid grid-cols-4 gap-1" role="tablist" aria-label="Love corner sections">
+          <div className="no-scrollbar flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Love corner sections">
             {TABS.map((item) => {
               const active = tab === item.id
               const Icon = item.icon
@@ -64,7 +66,7 @@ export default function LoveCorner({ userId, userName, partnerId, partnerName }:
                   aria-controls={`love-panel-${item.id}`}
                   onClick={() => setTab(item.id)}
                   whileTap={{ scale: 0.94 }}
-                  className={`relative flex items-center justify-center gap-1.5 rounded-full px-1.5 py-2.5 font-display text-[12px] font-bold transition-colors duration-300 sm:text-[13px] ${
+                  className={`relative flex min-w-0 flex-1 shrink-0 items-center justify-center gap-1 rounded-full px-2 py-2 font-display text-[11px] font-bold transition-colors duration-300 sm:text-[12px] ${
                     active ? 'text-btn-ink' : 'text-ink-soft hover:text-ink'
                   }`}
                 >
@@ -75,8 +77,8 @@ export default function LoveCorner({ userId, userName, partnerId, partnerName }:
                       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                     />
                   )}
-                  <span className="relative z-10 flex items-center gap-1.5">
-                    <Icon size={15} strokeWidth={active ? 2.5 : 2.1} />
+                  <span className="relative z-10 flex items-center gap-1 whitespace-nowrap">
+                    <Icon size={13} strokeWidth={active ? 2.5 : 2.1} />
                     {item.label}
                   </span>
                 </motion.button>
@@ -107,6 +109,7 @@ export default function LoveCorner({ userId, userName, partnerId, partnerName }:
               partnerName={partnerName}
             />
           )}
+          {tab === 'wishlist' && <WishlistPanel userId={userId} userName={userName} />}
           {tab === 'secrets' && (
             <SecretsPanel userId={userId} userName={userName} partnerName={partnerName} />
           )}

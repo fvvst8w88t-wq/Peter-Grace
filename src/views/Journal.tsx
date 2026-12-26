@@ -8,7 +8,6 @@ import {
   CloudCheck,
   CloudOff,
   EyeOff,
-  Heart,
   ImagePlus,
   LoaderCircle,
   Lock,
@@ -32,6 +31,7 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from 'react'
 import { HeartBurstOverlay, useHeartBurst } from '../components/HeartBurst'
+import LoveMeter from '../components/LoveMeter'
 import PhotoModal from '../components/PhotoModal'
 import PullToRefresh from '../components/PullToRefresh'
 import { VoiceMemoPlayer, VoiceMemoRecorder } from '../components/VoiceMemoRecorder'
@@ -758,28 +758,11 @@ export default function Journal({
                       />
                     </label>
 
-                    {/* Love Rating for Today */}
-                    <div className="rounded-2xl border border-line bg-surface-2 px-3.5 py-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-1.5 font-display text-xs font-bold text-ink">
-                          <Heart size={13} className="text-rose" fill="currentColor" />
-                          Today’s love rating
-                        </span>
-                        <span className="font-display text-sm font-extrabold tabular-nums text-rose">
-                          {rating}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        value={rating}
-                        onChange={(e) => setRating(Number(e.target.value))}
-                        aria-label="Today's love rating"
-                        className="mt-2 w-full accent-[var(--blush)]"
-                      />
+                    {/* Love Meter for Today */}
+                    <div className="space-y-1">
+                      <LoveMeter value={rating} onCommit={setRating} />
                       {rating <= 50 && (
-                        <p className="mt-1 text-[11px] text-ink-faint">
+                        <p className="px-1 text-[11px] text-ink-faint">
                           Ratings at or below 50% stay sealed until your partner appeals.
                         </p>
                       )}

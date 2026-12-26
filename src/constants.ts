@@ -143,6 +143,34 @@ export const JOURNAL_QUESTIONS = {
   shareYourDay: 'Share your day',
 } as const
 
+export interface EmotionOption {
+  label: string
+  icon: string
+  color: string
+}
+
+export const EMOTIONS_OF_DAY: EmotionOption[] = [
+  { label: 'Loved', icon: '🥰', color: 'blush' },
+  { label: 'Happy', icon: '😊', color: 'amber' },
+  { label: 'Calm', icon: '🌿', color: 'matcha' },
+  { label: 'Missing you', icon: '🥺', color: 'blush' },
+  { label: 'Tired', icon: '😴', color: 'lavender' },
+  { label: 'Stressed', icon: '😮‍💨', color: 'lavender' },
+  { label: 'Excited', icon: '✨', color: 'amber' },
+  { label: 'Grateful', icon: '🤍', color: 'matcha' },
+]
+
+export const WISHLIST_CATEGORIES: Array<{
+  id: 'movies' | 'books' | 'trips' | 'plans' | 'other'
+  label: string
+}> = [
+  { id: 'movies', label: 'Movies' },
+  { id: 'books', label: 'Books' },
+  { id: 'trips', label: 'Trips' },
+  { id: 'plans', label: 'Plans' },
+  { id: 'other', label: 'Other' },
+]
+
 export const STORAGE_KEYS = {
   theme: 'love-notes:theme',
   font: 'love-notes:font',

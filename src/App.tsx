@@ -14,20 +14,20 @@ import {
   subscribeCouple,
   subscribePartnerProfile,
   subscribeProfile,
-  updateCouple,
 } from './firebase'
 import { useFont, type FontController } from './hooks/useFont'
 import { useTheme, type ThemeController } from './hooks/useTheme'
-import { useToast } from './hooks/useToast'
 import type { Couple, UserProfile, ViewKey } from './types'
 import { detectFestival, type FestivalId } from './utils/festivals'
+import { initialsOf } from './utils/text'
+import Coach from './views/Coach'
 import Home from './views/Home'
 import Journal from './views/Journal'
 import Login from './views/Login'
 import LoveCorner from './views/LoveCorner'
 import Settings from './views/Settings'
 
-const VIEW_KEYS: ViewKey[] = ['home', 'journal', 'love', 'settings']
+const VIEW_KEYS: ViewKey[] = ['home', 'journal', 'love', 'coach', 'settings']
 
 function readViewFromHash(): ViewKey {
   if (typeof window === 'undefined') return 'home'
@@ -111,7 +111,6 @@ interface ShellProps {
 }
 
 function Shell({ user, theme, font }: ShellProps) {
-  const toast = useToast()
   const uid = user.uid
 
   const [view, setView] = useState<ViewKey>(readViewFromHash)
@@ -206,15 +205,6 @@ function Shell({ user, theme, font }: ShellProps) {
   }, [partnerUid])
 
   /* --------------------------------- Actions -------------------------------- */
-  const handleLoveMeterCommit = useCallback(
-    (value: number) => {
-      updateCouple({ loveMeter: value }).catch(() => {
-        toast.show('Couldn’t save the love meter just now. Try again in a moment.', 'error')
-      })
-    },
-    [toast],
-  )
-
   const handleRetry = useCallback(() => {
     setCoupleError(false)
     setSyncError(false)
@@ -229,6 +219,8 @@ function Shell({ user, theme, font }: ShellProps) {
 
   const myName = profile?.name ?? user.displayName ?? user.email?.split('@')[0] ?? 'Lovebird'
   const partnerName = resolvePartnerName(couple, myName, partnerProfile)
+  const myAvatar = profile?.avatar ?? profile?.photoURL ?? null
+  const partnerAvatar = partnerProfile?.avatar ?? partnerProfile?.photoURL ?? null
 
   return (
     <>
@@ -245,9 +237,34 @@ function Shell({ user, theme, font }: ShellProps) {
             </h1>
           </div>
         </div>
-        <span className="glass-soft inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-ink-soft">
-          <Heart size={12} className="text-rose" fill="currentColor" />
-          <span className="max-w-[7.5rem] truncate">{partnerName}</span>
+        <span className="glass-soft inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold text-ink-soft">
+          {(myAvatar || partnerAvatar) ? (
+            <span className="flex -space-x-1.5">
+              {[
+                { name: myName, src: myAvatar },
+                { name: partnerName, src: partnerAvatar },
+              ].map((p, idx) => (
+                <span
+                  key={idx}
+                  className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-full border border-[var(--bg)] bg-surface-3"
+                >
+                  {p.src ? (
+                    <img
+                      src={p.src}
+                      alt={p.name}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-[8px] font-bold text-moss">{initialsOf(p.name)}</span>
+                  )}
+                </span>
+              ))}
+            </span>
+          ) : (
+            <Heart size={12} className="text-rose" fill="currentColor" />
+          )}
+          <span className="max-w-[7rem] truncate">{partnerName}</span>
         </span>
       </header>
 
@@ -267,7 +284,6 @@ function Shell({ user, theme, font }: ShellProps) {
               partnerProfile={partnerProfile}
               couple={couple}
               festival={activeFestival}
-              onLoveMeterCommit={handleLoveMeterCommit}
             />
           )}
           {view === 'journal' && (
@@ -284,6 +300,15 @@ function Shell({ user, theme, font }: ShellProps) {
               userName={myName}
               partnerId={partnerUid}
               partnerName={partnerName}
+            />
+          )}
+          {view === 'coach' && (
+            <Coach
+              userId={uid}
+              userName={myName}
+              partnerName={partnerName}
+              myAvatar={myAvatar}
+              partnerAvatar={partnerAvatar}
             />
           )}
           {view === 'settings' && (

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import {
   Cake,
   CalendarDays,
+  Camera,
   Check,
   Clock,
   Copy,
@@ -18,11 +19,12 @@ import {
   Smartphone,
   Sparkles,
   Sun,
+  Trash2,
   Type,
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import GlassCard from '../components/GlassCard'
 import { COMMON_TIMEZONES, DEFAULT_TIMEZONE, ZODIAC_SIGNS } from '../constants'
 import { changeUserPassword, signOutUser, updateCouple, updateUserProfile } from '../firebase'
@@ -32,7 +34,8 @@ import type { ThemeController } from '../hooks/useTheme'
 import type { Couple, FontStyle, ThemeMode, UserProfile } from '../types'
 import { isValidDateKey, toDateKey } from '../utils/date'
 import { FESTIVALS, type FestivalId } from '../utils/festivals'
-import { copyToClipboard } from '../utils/text'
+import { fileToSquareAvatarDataUrl } from '../utils/image'
+import { copyToClipboard, initialsOf } from '../utils/text'
 
 interface SettingsProps {
   user: FirebaseUser
@@ -105,6 +108,42 @@ export default function Settings({
   const [timezone, setTimezone] = useState(profile?.timezone ?? DEFAULT_TIMEZONE)
   const [birthday, setBirthday] = useState(profile?.birthday ?? '')
   const [savingName, setSavingName] = useState(false)
+  const [savingAvatar, setSavingAvatar] = useState(false)
+  const avatarInputRef = useRef<HTMLInputElement>(null)
+
+  const currentAvatar = profile?.avatar ?? profile?.photoURL ?? null
+
+  const handleAvatarChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || savingAvatar) return
+    setSavingAvatar(true)
+    try {
+      const dataUrl = await fileToSquareAvatarDataUrl(file)
+      await updateUserProfile(user.uid, { avatar: dataUrl })
+      toast.show('Profile photo updated', 'success')
+    } catch (caught) {
+      toast.show(
+        caught instanceof Error ? caught.message : 'Couldn’t update profile photo.',
+        'error',
+      )
+    } finally {
+      setSavingAvatar(false)
+    }
+  }
+
+  const handleRemoveAvatar = async () => {
+    if (savingAvatar) return
+    setSavingAvatar(true)
+    try {
+      await updateUserProfile(user.uid, { avatar: null })
+      toast.show('Custom photo removed', 'info')
+    } catch {
+      toast.show('Couldn’t remove photo right now.', 'error')
+    } finally {
+      setSavingAvatar(false)
+    }
+  }
 
   useEffect(() => {
     if (profile?.name) setName(profile.name)
@@ -300,6 +339,63 @@ export default function Settings({
           </div>
 
           <form onSubmit={handleSaveName} className="mt-4">
+            {/* Avatar uploader */}
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleAvatarChange}
+            />
+            <div className="mb-4 flex items-center gap-3.5 rounded-2xl border border-line bg-surface-2 p-3">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                disabled={savingAvatar}
+                onClick={() => avatarInputRef.current?.click()}
+                aria-label="Upload profile photo"
+                className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-matcha/50 bg-surface-3 shadow-soft"
+              >
+                {currentAvatar ? (
+                  <img
+                    src={currentAvatar}
+                    alt={name || 'Profile'}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="font-display text-lg font-extrabold text-moss">
+                    {initialsOf(name || profile?.name || 'Lovebird')}
+                  </span>
+                )}
+                <span className="absolute inset-x-0 bottom-0 flex h-5 items-center justify-center bg-black/45 text-white">
+                  {savingAvatar ? (
+                    <LoaderCircle size={11} className="animate-spin" />
+                  ) : (
+                    <Camera size={11} />
+                  )}
+                </span>
+              </motion.button>
+
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-xs font-bold text-ink">Profile photo</p>
+                <p className="text-[11px] text-ink-soft">
+                  Tap the circle to upload a square avatar.
+                </p>
+                {profile?.avatar && (
+                  <button
+                    type="button"
+                    disabled={savingAvatar}
+                    onClick={handleRemoveAvatar}
+                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-rose hover:underline"
+                  >
+                    <Trash2 size={11} />
+                    Remove photo
+                  </button>
+                )}
+              </div>
+            </div>
+
             <label className="mb-3 block">
               <span className="mb-1.5 block text-xs font-semibold text-ink-soft">Display name</span>
               <input
@@ -331,18 +427,20 @@ export default function Settings({
               </select>
             </label>
 
-            <label className="mb-3 block">
+            <label className="mb-3 block min-w-0">
               <span className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
                 <Cake size={13} className="text-rose" />
                 Your birthday (optional)
               </span>
-              <input
-                type="date"
-                max={todayKey}
-                value={birthday}
-                onChange={(event) => setBirthday(event.target.value)}
-                className="field"
-              />
+              <div className="w-full min-w-0 overflow-hidden">
+                <input
+                  type="date"
+                  max={todayKey}
+                  value={birthday}
+                  onChange={(event) => setBirthday(event.target.value)}
+                  className="field"
+                />
+              </div>
             </label>
 
             <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface-2 px-3.5 py-2.5">
@@ -416,36 +514,40 @@ export default function Settings({
               </label>
             </div>
 
-            <label className="block">
+            <label className="block min-w-0">
               <span className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
                 <CalendarDays size={13} />
                 Together since
               </span>
-              <input
-                type="date"
-                value={startDate}
-                max={todayKey}
-                onChange={(event) => setStartDate(event.target.value)}
-                className="field"
-              />
+              <div className="w-full min-w-0 overflow-hidden">
+                <input
+                  type="date"
+                  value={startDate}
+                  max={todayKey}
+                  onChange={(event) => setStartDate(event.target.value)}
+                  className="field"
+                />
+              </div>
               <span className="mt-1.5 block text-[11px] leading-relaxed text-ink-faint">
                 This day counts as Day 1. Changing it updates your days-together counter and
                 milestones.
               </span>
             </label>
 
-            <label className="block">
+            <label className="block min-w-0">
               <span className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
                 <Plane size={13} className="text-matcha" />
                 Next visit date (optional countdown)
               </span>
-              <input
-                type="date"
-                min={todayKey}
-                value={nextVisit}
-                onChange={(event) => setNextVisit(event.target.value)}
-                className="field"
-              />
+              <div className="w-full min-w-0 overflow-hidden">
+                <input
+                  type="date"
+                  min={todayKey}
+                  value={nextVisit}
+                  onChange={(event) => setNextVisit(event.target.value)}
+                  className="field"
+                />
+              </div>
             </label>
 
             <div className="grid grid-cols-2 gap-3">
