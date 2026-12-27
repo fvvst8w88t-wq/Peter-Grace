@@ -18,14 +18,14 @@ function buildParticles(count: number): ParticleSpec[] {
     leftPct: ((i * 37 + 11) % 94) + 3,
     delay: (i % 6) * 0.9,
     duration: 7.5 + (i % 5) * 1.4,
-    size: 9 + (i % 4) * 2,
+    size: 11 + (i % 4) * 3,
     drift: (i % 2 === 0 ? 1 : -1) * (14 + (i % 3) * 8),
   }))
 }
 
 /** Subtle, non-distracting ambient festival particles. */
 export function FestivalOverlay({ festival }: { festival: FestivalInfo | null }) {
-  const particles = useMemo(() => buildParticles(10), [])
+  const particles = useMemo(() => buildParticles(14), [])
   if (!festival) return null
 
   const isRising = festival.id === 'valentine' || festival.id === 'thadingyut'
@@ -33,7 +33,7 @@ export function FestivalOverlay({ festival }: { festival: FestivalInfo | null })
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden opacity-45"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
     >
       {particles.map((p) => (
         <motion.div
@@ -45,7 +45,7 @@ export function FestivalOverlay({ festival }: { festival: FestivalInfo | null })
             rotate: 0,
           }}
           animate={{
-            opacity: [0, 0.5, 0.5, 0],
+            opacity: [0, 0.65, 0.65, 0],
             x: [0, p.drift, -p.drift * 0.5, p.drift * 0.4],
             y: isRising ? '-10vh' : '106vh',
             rotate: festival.id === 'thingyan' || festival.id === 'christmas' ? 180 : 0,

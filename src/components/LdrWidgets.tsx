@@ -146,6 +146,35 @@ export default function LdrWidgets({
     setSheetOpen(true)
   }
 
+  const handleBatteryUpdate = async () => {
+    const hasBatteryApi =
+      typeof navigator !== 'undefined' &&
+      'getBattery' in navigator &&
+      typeof (navigator as NavigatorWithBattery).getBattery === 'function'
+
+    if (!hasBatteryApi) {
+      setBatterySupported(false)
+      openManualPicker()
+      return
+    }
+
+    try {
+      const bat = await (navigator as NavigatorWithBattery).getBattery!()
+      const level = Math.min(100, Math.max(0, Math.round(bat.level * 100)))
+      const charging = Boolean(bat.charging)
+      setManualLevel(level)
+      setManualCharging(charging)
+      await updateUserProfile(uid, {
+        device: { level, charging, updatedAt: Date.now(), manual: false },
+      })
+      setBatterySupported(true)
+      toast.show('Battery status updated', 'success')
+    } catch {
+      setBatterySupported(false)
+      openManualPicker()
+    }
+  }
+
   const handleSaveManualBattery = async () => {
     if (savingDevice) return
     setSavingDevice(true)
@@ -217,15 +246,14 @@ export default function LdrWidgets({
               <Smartphone size={11} className="text-matcha" />
               Battery
             </span>
-            {batterySupported === false && (
-              <button
-                type="button"
-                onClick={openManualPicker}
-                className="rounded-full bg-lavender-soft px-2 py-0.5 text-[10px] font-bold text-lavender"
-              >
-                Update
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleBatteryUpdate}
+              title={batterySupported === false ? 'Safari requires manual update' : undefined}
+              className="rounded-full bg-lavender-soft px-2 py-0.5 text-[10px] font-bold text-lavender"
+            >
+              Update
+            </button>
           </div>
 
           <div className="mt-2.5 space-y-2">
@@ -295,9 +323,9 @@ export default function LdrWidgets({
         onClose={() => setSheetOpen(false)}
         title="Your battery status"
         subtitle={
-          batterySupported
-            ? 'Synced automatically on this browser, or set manually.'
-            : 'iOS Safari doesn’t share battery automatically — update it in one tap.'
+          batterySupported === false
+            ? 'Safari requires manual update'
+            : 'Synced automatically on this browser, or set manually.'
         }
       >
         <div className="space-y-4">

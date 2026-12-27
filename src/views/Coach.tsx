@@ -14,6 +14,16 @@ interface CoachProps {
   partnerAvatar: string | null
 }
 
+function formatMessageTime(ts: number): string {
+  if (!ts) return ''
+  const date = new Date(ts)
+  if (Number.isNaN(date.getTime())) return ''
+  const sameDay = date.toDateString() === new Date().toDateString()
+  const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  if (sameDay) return time
+  return `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ${time}`
+}
+
 function AvatarCircle({
   name,
   src,
@@ -25,13 +35,13 @@ function AvatarCircle({
 }) {
   if (isCoach) {
     return (
-      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-lavender-soft text-lavender ring-1 ring-lavender/30">
-        <Sparkles size={13} />
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lavender-soft text-lavender ring-1 ring-lavender/30">
+        <Sparkles size={14} />
       </div>
     )
   }
   return (
-    <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-surface-3">
+    <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-surface-3">
       {src ? (
         <img
           src={src}
@@ -40,7 +50,7 @@ function AvatarCircle({
           className="h-full w-full object-cover"
         />
       ) : (
-        <span className="font-display text-[10px] font-bold text-moss">{initialsOf(name)}</span>
+        <span className="font-display text-[11px] font-bold text-moss">{initialsOf(name)}</span>
       )}
     </div>
   )
@@ -223,8 +233,8 @@ export default function Coach({
                     className={`flex items-end gap-2 ${isMine ? 'flex-row-reverse' : 'flex-row'}`}
                   >
                     <AvatarCircle
-                      name={msg.senderName}
-                      src={isMine ? myAvatar : partnerAvatar}
+                      name={isCoach ? 'Coach' : msg.senderName || (isMine ? userName : partnerName)}
+                      src={isCoach ? null : isMine ? myAvatar : partnerAvatar}
                       isCoach={isCoach}
                     />
                     <div
@@ -236,19 +246,28 @@ export default function Coach({
                             : 'rounded-bl-md border border-line bg-surface-3 px-3.5 py-2.5 text-ink'
                       }`}
                     >
-                      {isCoach ? (
-                        <span className="mb-2 inline-flex items-center rounded-full bg-lavender px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-btn-ink">
-                          Coach
-                        </span>
-                      ) : (
-                        <p
-                          className={`mb-0.5 text-[10px] font-bold ${
-                            isMine ? 'opacity-80' : 'text-ink-faint'
+                      <div
+                        className={`mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 ${
+                          isMine ? 'justify-end' : ''
+                        }`}
+                      >
+                        {isCoach ? (
+                          <span className="inline-flex items-center rounded-full bg-lavender px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-btn-ink">
+                            Coach
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-bold">
+                            {msg.senderName || (isMine ? userName : partnerName)}
+                          </span>
+                        )}
+                        <span
+                          className={`text-[10px] tabular-nums ${
+                            isMine ? 'opacity-75' : 'text-ink-faint'
                           }`}
                         >
-                          {isMine ? 'You' : msg.senderName}
-                        </p>
-                      )}
+                          {formatMessageTime(msg.ts)}
+                        </span>
+                      </div>
                       <p className="whitespace-pre-wrap break-words leading-relaxed">{msg.text}</p>
                     </div>
                   </motion.div>
