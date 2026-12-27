@@ -63,8 +63,8 @@
   --bg: #f3f6ed;
   --bg-soft: #fbf4ef;
   --ink: #22312a;
-  --ink-soft: #55685c;
-  --ink-faint: #85958a;
+  --ink-soft: #43574a;
+  --ink-faint: #62746a;
   --surface: rgba(255, 255, 255, 0.66);
   --surface-2: rgba(255, 255, 255, 0.5);
   --surface-3: rgba(255, 255, 255, 0.88);
@@ -291,7 +291,7 @@
     appearance: none;
     -webkit-appearance: none;
     padding-right: 2.25rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2385958a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2362746a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.9rem center;
   }
@@ -376,7 +376,8 @@
 
   .app-scroll-shell {
     padding-top: max(14px, env(safe-area-inset-top));
-    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    /* Views add pb-28 to clear the floating bottom nav; keep safe-area breathing room. */
+    padding-bottom: max(0px, env(safe-area-inset-bottom));
   }
 
   .no-scrollbar {

@@ -60,7 +60,7 @@ export default function Coach({
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [askingCoach, setAskingCoach] = useState(false)
-  const bottomRef = useRef<HTMLDivElement | null>(null)
+  const listRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const unsub = subscribeCoachMessages(
@@ -76,8 +76,14 @@ export default function Coach({
   }, [])
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [messages.length])
+    if (loading) return
+    const frame = window.requestAnimationFrame(() => {
+      const el = listRef.current
+      if (!el) return
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [messages, loading])
 
   const handleSend = async (e: FormEvent) => {
     e.preventDefault()
@@ -149,7 +155,7 @@ export default function Coach({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[520px] min-w-0 flex-col gap-4 overflow-x-hidden">
+    <div className="mx-auto flex w-full max-w-[520px] min-w-0 flex-col gap-4 overflow-x-hidden pb-28">
       <motion.header
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -184,8 +190,11 @@ export default function Coach({
       </div>
 
       {/* Chat Thread */}
-      <div className="glass flex min-h-[300px] max-h-[52dvh] w-full min-w-0 flex-col overflow-hidden rounded-[28px] p-4">
-        <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto pr-0.5">
+      <div className="glass flex min-h-[300px] w-full min-w-0 flex-col overflow-hidden rounded-[28px] p-4">
+        <div
+          ref={listRef}
+          className="no-scrollbar flex-1 min-h-[260px] max-h-[55dvh] space-y-3 overflow-y-auto scroll-smooth pr-0.5"
+        >
           {loading ? (
             <div className="glass shimmer h-32 rounded-2xl" />
           ) : messages.length === 0 ? (
@@ -219,25 +228,27 @@ export default function Coach({
                       isCoach={isCoach}
                     />
                     <div
-                      className={`min-w-0 max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm shadow-soft ${
+                      className={`min-w-0 max-w-[82%] rounded-2xl text-sm shadow-soft ${
                         isCoach
-                          ? 'rounded-bl-md border border-lavender/30 bg-lavender-soft/65 text-ink'
+                          ? 'rounded-bl-md border border-lavender/50 bg-surface-3 p-4 text-ink'
                           : isMine
-                            ? 'rounded-br-md bg-btn text-btn-ink'
-                            : 'rounded-bl-md border border-line bg-surface-3 text-ink'
+                            ? 'rounded-br-md bg-btn px-3.5 py-2.5 text-btn-ink'
+                            : 'rounded-bl-md border border-line bg-surface-3 px-3.5 py-2.5 text-ink'
                       }`}
                     >
-                      <p
-                        className={`mb-0.5 text-[10px] font-bold ${
-                          isCoach
-                            ? 'text-lavender'
-                            : isMine
-                              ? 'opacity-80'
-                              : 'text-ink-faint'
-                        }`}
-                      >
-                        {isCoach ? 'Love Coach' : isMine ? 'You' : msg.senderName}
-                      </p>
+                      {isCoach ? (
+                        <span className="mb-2 inline-flex items-center rounded-full bg-lavender px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-btn-ink">
+                          Coach
+                        </span>
+                      ) : (
+                        <p
+                          className={`mb-0.5 text-[10px] font-bold ${
+                            isMine ? 'opacity-80' : 'text-ink-faint'
+                          }`}
+                        >
+                          {isMine ? 'You' : msg.senderName}
+                        </p>
+                      )}
                       <p className="whitespace-pre-wrap break-words leading-relaxed">{msg.text}</p>
                     </div>
                   </motion.div>
@@ -245,7 +256,6 @@ export default function Coach({
               })}
             </AnimatePresence>
           )}
-          <div ref={bottomRef} />
         </div>
 
         {/* Ask Coach action */}
@@ -274,7 +284,7 @@ export default function Coach({
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={2000}
-          placeholder={`Message ${partnerName} or share what’s on your mind…`}
+          placeholder="Message Grace..."
           className="field min-w-0 flex-1"
         />
         <motion.button

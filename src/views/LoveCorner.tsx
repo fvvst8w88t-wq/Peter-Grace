@@ -34,7 +34,7 @@ export default function LoveCorner({ userId, userName, partnerId, partnerName }:
   const [tab, setTab] = useState<LoveTab>('quotes')
 
   return (
-    <div>
+    <div className="pb-28">
       <motion.header
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}

@@ -537,7 +537,7 @@ export default function Journal({
 
   return (
     <PullToRefresh onRefresh={handleRefresh}>
-      <div className="mx-auto w-full max-w-[520px] min-w-0 space-y-5 overflow-x-hidden">
+      <div className="mx-auto w-full max-w-[520px] min-w-0 space-y-5 overflow-x-hidden pb-28">
         <motion.header
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}

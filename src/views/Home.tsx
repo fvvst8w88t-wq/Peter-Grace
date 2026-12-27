@@ -74,10 +74,10 @@ function PersonAvatar({
       initial={{ opacity: 0, scale: 0.82, y: 8 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 300, damping: 20, delay }}
-      className="flex w-20 flex-col items-center gap-2 sm:w-24"
+      className="flex w-[4.5rem] flex-col items-center gap-1.5 sm:w-20"
     >
       <div className="rounded-full bg-linear-to-br from-matcha via-blush to-gold p-[2.5px] shadow-soft">
-        <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--bg)] bg-surface-3 sm:h-[4.5rem] sm:w-[4.5rem]">
+        <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--bg)] bg-surface-3 sm:h-16 sm:w-16">
           {photoURL ? (
             <img
               src={photoURL}
@@ -86,7 +86,7 @@ function PersonAvatar({
               className="h-full w-full object-cover"
             />
           ) : (
-            <span className="font-display text-xl font-bold text-moss">{initialsOf(name)}</span>
+            <span className="font-display text-lg font-bold text-moss">{initialsOf(name)}</span>
           )}
         </div>
       </div>
@@ -275,7 +275,7 @@ export default function Home({
 
   return (
     <PullToRefresh onRefresh={handleRefresh}>
-      <div className="space-y-5">
+      <div className="space-y-5 pb-28">
         <motion.header
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -318,7 +318,7 @@ export default function Home({
           onPointerDown={handleHeroPointerDown}
           className="relative select-none"
         >
-          <GlassCard padded={false} delay={0.05} className="relative overflow-hidden p-5 sm:p-7">
+          <GlassCard padded={false} delay={0.05} className="relative overflow-hidden px-5 py-4 sm:px-7 sm:py-5">
             <HeartBurstOverlay particles={particles} />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <div className="absolute inset-0 bg-linear-to-br from-matcha-soft via-transparent to-blush-soft opacity-80" />
@@ -353,38 +353,38 @@ export default function Home({
             </div>
           </div>
 
-          <h3 className="mt-3 text-center font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+          <h3 className="mt-2.5 text-center font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
             {couple.peterName}
             <span className="mx-1.5 font-display text-rose">&amp;</span>
             {couple.graceName}
           </h3>
 
           <div className="mt-1 flex items-end justify-center gap-2.5">
-            <span className="font-display text-[4.25rem] font-extrabold leading-none tracking-tight text-ink tabular-nums sm:text-8xl">
+            <span className="font-display text-[3.5rem] font-extrabold leading-none tracking-tight text-ink tabular-nums sm:text-7xl">
               {animatedDays}
             </span>
-            <div className="pb-2 text-left sm:pb-3">
-              <div className="font-display text-base font-bold text-ink sm:text-lg">
+            <div className="pb-1.5 text-left sm:pb-2">
+              <div className="font-display text-sm font-bold text-ink sm:text-base">
                 {days === 1 ? 'day' : 'days'}
               </div>
-              <div className="text-xs font-medium text-ink-soft">together</div>
+              <div className="text-[11px] font-medium text-ink-soft sm:text-xs">together</div>
             </div>
           </div>
 
-          <div className="mt-5 flex items-end justify-center gap-3 sm:gap-5">
+          <div className="mt-4 flex items-end justify-center gap-3 sm:gap-5">
             <PersonAvatar name={myName} photoURL={myAvatar} delay={0.2} />
             <motion.div
-              className="glass-strong mb-7 flex h-10 w-10 items-center justify-center rounded-full text-rose"
+              className="glass-strong mb-6 flex h-9 w-9 items-center justify-center rounded-full text-rose"
               animate={{ scale: [1, 1.14, 1] }}
               transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
             >
-              <Heart size={16} fill="currentColor" />
+              <Heart size={14} fill="currentColor" />
             </motion.div>
             <PersonAvatar name={partnerName} photoURL={partnerAvatar} delay={0.28} />
           </div>
 
-          <div className="mt-6 rounded-2xl border border-line bg-surface-2 p-4 backdrop-blur-md">
-            <div className="mb-2.5 flex items-center justify-between gap-2">
+          <div className="mt-4 rounded-2xl border border-line bg-surface-2 p-3.5 backdrop-blur-md">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <p className="flex items-center gap-1.5 text-xs font-medium text-ink-soft">
                 <Sparkles size={13} className="text-gold" />
                 <span>
@@ -408,7 +408,7 @@ export default function Home({
                 <span className="shimmer absolute inset-0 opacity-70" />
               </motion.div>
             </div>
-            <div className="mt-2 flex items-center justify-between text-[11px] font-medium text-ink-faint">
+            <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium text-ink-faint">
               <span>{milestone.previous > 0 ? `Day ${milestone.previous}` : 'The beginning'}</span>
               <span>Day {milestone.next}</span>
             </div>

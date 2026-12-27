@@ -129,6 +129,7 @@ export const COMMON_TIMEZONES: TimezoneOption[] = [
   { id: 'Asia/Singapore', label: 'Singapore (SGT · UTC+8)' },
   { id: 'Asia/Tokyo', label: 'Tokyo (JST · UTC+9)' },
   { id: 'Asia/Seoul', label: 'Seoul (KST · UTC+9)' },
+  { id: 'Asia/Yangon', label: 'Yangon / Myanmar (MMT)' },
   { id: 'Australia/Sydney', label: 'Sydney (AEST/AEDT)' },
   { id: 'Europe/London', label: 'London (GMT/BST)' },
   { id: 'Europe/Paris', label: 'Paris / Berlin (CET)' },
